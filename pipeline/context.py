@@ -98,3 +98,4 @@ class VideoAnalysisContext:
     frame_index: int
     detector_shape: Any
     frame_processing_elapsed: float
+    court_keypoint_log: Any = None

@@ -37,6 +37,8 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument("--court-interval", type=int, default=5)
     parser.add_argument("--holder-hold-frames", type=int, default=12)
     parser.add_argument("--max-frames", type=int, default=None)
+    parser.add_argument("--court-keypoints", type=Path, default=None,
+                        help="write per-frame raw court keypoints + acceptance decisions to this JSONL path")
     return parser.parse_args()
 
 

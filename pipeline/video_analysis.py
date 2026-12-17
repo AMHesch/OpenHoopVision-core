@@ -487,6 +487,10 @@ class VideoAnalysisRunner:
             frame_processing_elapsed=0.0,
         )
         self.state = state
+        if args.court_keypoints is not None:
+            keypoint_log = open(Path(args.court_keypoints).expanduser().resolve(), "w", encoding="utf-8")
+            state.court_keypoint_log = keypoint_log
+            self._processing_cleanup.callback(keypoint_log.close)
         self.observer = FrameObserver(state)
         self.feature_builder = FrameFeatureBuilder(state)
         self.event_processor = FrameEventProcessor(state)

@@ -1,3 +1,4 @@
+import json
 from typing import Any
 
 import cv2
@@ -90,6 +91,50 @@ class FrameObserver:
         players = detector_detections[0]
         pose_boxes = np.asarray(players.xyxy, dtype=np.float32).reshape(-1, 4)
         return self.state.player_pose.submit(frame, pose_boxes)
+
+    def _log_court_keypoints(
+        self,
+        court_scheduled: bool,
+        court_points: Any,
+        court_scores: Any,
+        mapping_updated: bool,
+    ) -> None:
+        """Dump the raw court-keypoint observation and the mapper's decision."""
+        log = self.state.court_keypoint_log
+        if log is None:
+            return
+        mapper = self.state.court_mapper
+        record = {
+            "frame": int(self.state.frame_index),
+            "scheduled": bool(court_scheduled),
+            "keypoints": None,
+            "accepted": None,
+            "reason": None,
+            "homography": (
+                None
+                if mapper.homography is None
+                else [
+                    [float(v) for v in row]
+                    for row in np.asarray(mapper.homography, dtype=np.float64)
+                ]
+            ),
+        }
+        if court_scheduled:
+            record["accepted"] = bool(mapping_updated)
+            record["reason"] = mapper.last_stats.get("reason")
+            if court_points is not None and court_scores is not None:
+                points = np.asarray(court_points, dtype=np.float64).reshape(-1, 2)
+                scores = np.asarray(court_scores, dtype=np.float64).reshape(-1)
+                record["keypoints"] = [
+                    {
+                        "index": index,
+                        "x": float(point[0]),
+                        "y": float(point[1]),
+                        "score": float(scores[index]),
+                    }
+                    for index, point in enumerate(points)
+                ]
+        log.write(json.dumps(record, ensure_ascii=False) + "\n")
 
     def observe_frame(
         self,
@@ -226,6 +271,8 @@ class FrameObserver:
             all_visible_tracks, all_active_by_id, referee_track_ids, pose_matches, frame.shape
         )
         mapping_updated = False
+        court_points = None
+        court_scores = None
         if court_scheduled:
             court_points, court_scores = self.state.court_pose.result(court_future, frame)
             continuity_data = []
@@ -321,6 +368,7 @@ class FrameObserver:
             self.state.iou_metric,
         )
         self.state.previous_display_tracks = [*visible_tracks, *display_only_tracks]
+        self._log_court_keypoints(court_scheduled, court_points, court_scores, mapping_updated)
         return FrameContext(
             players=players,
             balls=balls,
