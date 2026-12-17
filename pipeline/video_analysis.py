@@ -385,7 +385,11 @@ class VideoAnalysisRunner:
     def _initialize_runtime(self, args: Any) -> None:
         detector = from_checkpoint(str(args.model))
         class_ids = resolve_detector_class_ids(detector)
-        device = 0 if torch.cuda.is_available() else "cpu"
+        device = (
+            0
+            if torch.cuda.is_available()
+            else "mps" if torch.backends.mps.is_available() else "cpu"
+        )
         player_pose = RTMPosePlayerEstimator(args.pose_checkpoint, args.pose_batch_size, device)
         self._processing_cleanup.callback(player_pose.close)
         court_pose = CourtPoseDetector(args.court_model, device)
